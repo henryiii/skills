@@ -12,6 +12,7 @@ Skills:
 * drop-python: Drop Python (provide version, or drops lowest)
 * sp-recommends: Follow the Scientific-Python Developer Guide, using sp-repo-review
 * secure-ci: Secure a repository's CI
+* github-actions-lockfiles: Adopt or update GitHub Actions dependency lockfiles
 * explore-issues: Mirror a repo's GitHub issues into SQLite, then triage/categorize them
 * parallel-ci: Speed up GitHub Actions jobs with parallel/background steps
 * setup-lazy-imports: Set up flake8-lazy with pre-commit, apply `__lazy_modules__`, and verify nothing broke
