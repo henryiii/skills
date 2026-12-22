@@ -35,6 +35,18 @@ There's also a helper script, `scripts/opencode-copilot.py`, that launches
 copilot CLI using an opencode model configuration. Useful if you have a custom
 provider and want to try copilot CLI.
 
+`scripts/fm-pr.py` commits staged changes, pushes the branch, and opens a draft
+PR. It requires Git and the GitHub CLI (`gh`). Use `-m` to explain the change,
+`--type` to set the commit type, and `--dry-run` to preview the text.
+
+- `--model fm:system` (default) runs on the device with Apple's `fm` command on macOS.
+- `--model fm:pcc` sends the diff to Apple's Private Cloud Compute.
+- `--model ollama:NAME` uses the Ollama server at `127.0.0.1:11434`. Choose a
+  local text model from `ollama list` that supports structured output. The script
+  sizes the context for each prompt up to the model limit or 65,536 tokens,
+  whichever is smaller. For example, run
+  `scripts/fm-pr.py --dry-run --model ollama:gemma4:26b-mlx`.
+
 My global config (`~/.config/opencode/AGENTS.md`, `~/.pi/agent/APPEND_SYSTEM.md`, for example):
 
 ```
