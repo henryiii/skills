@@ -82,9 +82,7 @@ class ContextSizeError(Error):
     pass
 
 
-def run(
-    *cmd: str, stdin: str | None = None, env: dict[str, str] | None = None, check: bool = True
-) -> str:
+def run(*cmd: str, stdin: str | None = None, env: dict[str, str] | None = None) -> str:
     try:
         result = subprocess.run(
             cmd,
@@ -97,7 +95,7 @@ def run(
         )
     except FileNotFoundError:
         raise Error(f"`{cmd[0]}` not found") from None
-    if check and result.returncode:
+    if result.returncode:
         message = result.stderr.strip() or result.stdout.strip()
         raise Error(f"`{shlex.join(cmd[:3])}` failed: {message}")
     return result.stdout
@@ -259,9 +257,6 @@ class Model(Protocol):
     @property
     def budget(self) -> int: ...
 
-    @property
-    def label(self) -> str: ...
-
     def max_chars(self, sample: str, budget: int) -> int: ...
 
     def respond(
@@ -276,17 +271,6 @@ class AppleModel:
     @property
     def budget(self) -> int:
         return BUDGET[self.name]
-
-    @property
-    def label(self) -> str:
-        """Use the installed model name in the trailer when available."""
-        if self.name == "system":
-            # This exits with an error if any model is unavailable.
-            models = self._fm("models", check=False)
-            match = re.search(r"\bsystem\s+\(([^)]+)\)", models)
-            if match:
-                return "fm:" + match[1].replace(" ", "-")
-        return f"fm:{self.name}"
 
     def max_chars(self, sample: str, budget: int) -> int:
         count = self._fm("count-tokens", "--quiet", stdin=sample)
@@ -314,8 +298,8 @@ class AppleModel:
             raise
 
     @staticmethod
-    def _fm(*args: str, stdin: str | None = None, check: bool = True) -> str:
-        return run("fm", *args, stdin=stdin, env={**os.environ, "NO_COLOR": "1"}, check=check)
+    def _fm(*args: str, stdin: str | None = None) -> str:
+        return run("fm", *args, stdin=stdin, env={**os.environ, "NO_COLOR": "1"})
 
 
 @dataclasses.dataclass
@@ -339,10 +323,6 @@ class OllamaModel:
     @property
     def budget(self) -> int:
         return self.context_limit - self.reserve
-
-    @property
-    def label(self) -> str:
-        return f"ollama:{self.name}"
 
     def max_chars(self, sample: str, budget: int) -> int:
         # Approximate two bytes per token for code.
@@ -715,11 +695,10 @@ def publish(
     ):
         raise Error("HEAD, branch, or diff changed during review; run again")
 
-    trailer = f"Assisted-by: fm-pr:{args.model.label}"
     if state.needs_branch:
         git("switch", "--quiet", "-c", branch)
     if state.changes:
-        message = f"{commit.title}\n\n{wrap(commit.description)}\n\n{trailer}\n"
+        message = f"{commit.title}\n\n{wrap(commit.description)}\n"
         cmd = ["git", "commit", "--quiet", "--file=-", *(["--all"] if args.all else [])]
         if subprocess.run(cmd, check=False, input=message, encoding="utf-8").returncode:
             raise Error(f"commit failed on branch {branch}; fix the problem and run again")
@@ -727,7 +706,7 @@ def publish(
     push, target = state.push, state.target
     git("push", "--quiet", "--set-upstream", push.remote, f"HEAD:refs/heads/{branch}")
 
-    body = f"{NOTICE}\n\n{pr.description}\n\n{trailer}\n"
+    body = f"{NOTICE}\n\n{pr.description}\n"
     pr_head = branch if push.slug == target.slug else f"{push.owner}:{branch}"
     cmd = ["gh", "pr", "create", "--repo", target.slug, "--base", state.base, "--head", pr_head]
     cmd += ["--title", pr.title, "--body-file", "-", *([] if args.ready else ["--draft"])]
